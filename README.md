@@ -1,140 +1,104 @@
-# GenAI Banking Platform 
-An enterprise-style Banking Management System built using **Spring Boot**, **Spring Security**, **JWT Authentication**,
-**PostgreSQL**, **Docker**, and **OpenAPI (Swagger)**.
+# Banking Platform API
 
-This project demonstrates secure banking operations such as customer management, account management, transactions, beneficiaries, and loans.
-It is designed to be extended with Generative AI capabilities for intelligent banking assistance. 
+A banking backend built with **Spring Boot 4**, **Spring Security**, **JWT authentication**, **PostgreSQL**, **Docker** and **OpenAPI (Swagger)**.
+
+It covers core banking operations: customer management, accounts, deposits, withdrawals, transfers, beneficiaries and a loan approval workflow.
 
 ---
+
 # Features
 
-## Authentication
-- User Registration
-- User Login
-- JWT Authentication
-- Role-Based Authorization 
+## Authentication and authorization
+- User registration and login
+- Stateless JWT authentication (custom filter, BCrypt password hashing)
+- Role-based authorization: only users with the `ADMIN` role can approve or reject loans
 
-## Customer Management
-- Create Customer 
-- Get Customer
-- Get All Customers
-- Delete Customer 
+## Customer management
+- Create, update, get, search and delete customers
 
-## Account Management
-- Create Account
-- Get Account
-- Get All Accounts
-- Delete Account
+## Account management
+- Open accounts
+- Get an account by ID, account number or customer
+- Freeze and close accounts
 
-## Transaction Management
-- Deposit Money 
-- Withdraw Money
-- Transfer Money
-- Transaction History
+## Transactions
+- Deposit, withdraw and transfer money, inside database transactions with balance checks
+- Transaction history per account
 
-## Beneficiary Management
-- Add Beneficiary
-- Get Beneficiaries
-- Delete Beneficiary
+## Beneficiaries
+- Add, update and delete beneficiaries
+- List beneficiaries for a customer
 
-## Loan Management
-- Apply Loan
-- Approve Loan
-- Reject Loan
-- Get Loan by ID
-- Get Loans by Customer 
-- Get All Loans 
+## Loans
+- Apply for a loan
+- Approve or reject a loan (ADMIN only)
+- Get loans by ID, by customer, or all loans
 
 ---
 
-# Tech Stack 
+# Tech stack
 - Java 21
-- Spring Boot 3.x
-- Spring Security 
-- JWT
-- Spring Data JPA
-- Hibernate
+- Spring Boot 4.x
+- Spring Security, JWT
+- Spring Data JPA, Hibernate
 - PostgreSQL
-- Docker
-- Docker Compose
+- Docker, Docker Compose
 - Lombok
 - OpenAPI / Swagger
+- JUnit 5, Mockito
 
-# Project Structure
+# Project structure
 ```
 src
     |__config
     |__controller
     |__dto
-       |__request
-       |__response
     |__entity
+    |__enums
     |__exception
     |__mapper
     |__repository
     |__security
     |__service
        |__impl
-    |__util
 ```
 
 ---
 
-# Database 
+# Configuration
 
-PostgreSQL
+Secrets are read from environment variables and are never committed.
 
-Major Tables
+| Variable | Purpose | Default |
+|---|---|---|
+| `JWT_SECRET` | Base64-encoded signing key (at least 32 bytes) | none, required |
+| `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5432/fincore` |
+| `DB_USERNAME` | Database user | `postgres` |
+| `DB_PASSWORD` | Database password | `postgres` (local only) |
 
-- users
-- roles
-- accounts
-- transactions
-- beneficiaries
-- loans
-
-
-# Authentication
-
-JWT-based authentication is used.
-Obtain a JWT token using the Login API.
-
-Include the token in every request.
-
-```
-Authorization: Bearer <JWT_TOKEN>
+Generate a JWT key:
+```bash
+openssl rand -base64 32
 ```
 
-# API Documentation 
-Swagger UI
-
-``` 
-http://localhost:8085/swagger-ui/index.html
-```
+For Docker, copy `.env.example` to `.env` and fill in the values.
 
 ---
 
-# Running Locally
-Clone the repository 
+# Running locally
+
 ```bash
 git clone <repository-url>
-```
-Navigate to project
-
-```bash
-cd GenAI-Banking-Platform
-```
-
-Run 
-
-```bash
+cd <repository-folder>
+export JWT_SECRET=$(openssl rand -base64 32)
 mvn spring-boot:run
 ```
 
-# Running using Docker
+# Running with Docker
 
-Build and start containers
 ```bash
+cp .env.example .env      # then set JWT_SECRET
+mvn clean package -DskipTests
 docker compose up --build
 ```
 
@@ -142,67 +106,97 @@ docker compose up --build
 docker compose down
 ```
 
+# Running the tests
+
+```bash
+mvn test -Dtest=TransactionServiceImplTest
+```
+
+The unit tests cover transfers (success, insufficient balance, same account, missing account) and withdrawals.
+
+---
+
+# Authentication
+
+Get a token from the login API and send it with every request:
+
+```
+Authorization: Bearer <JWT_TOKEN>
+```
+
+New users are registered with the `CUSTOMER` role. To make a user an admin for loan approval:
+
+```sql
+UPDATE users
+SET role_id = (SELECT id FROM roles WHERE role_name = 'ROLE_ADMIN')
+WHERE email = 'admin@example.com';
+```
+
+# API documentation
+
+Swagger UI:
+```
+http://localhost:8085/swagger-ui/index.html
+```
+
 ---
 
 # REST APIs
-## Authentication 
-- POST /api/v1/auth/register
-- POST /api/v1/auth/login
+
+## Authentication
+- POST /api/auth/register
+- POST /api/auth/login
 
 ## Customers
-- POST /api/v1/customers
-- GET /api/v1/customers
-- GET /api/v1/customers/{id}
-- DELETE /api/v1/customers/{id}
+- POST /api/customers
+- GET /api/customers
+- GET /api/customers/{id}
+- GET /api/customers/search
+- PUT /api/customers/{id}
+- DELETE /api/customers/{id}
 
 ## Accounts
-
 - POST /api/v1/accounts
-- GET /api/v1/accounts
 - GET /api/v1/accounts/{id}
-- DELETE /api/v1/accounts/{id}
+- GET /api/v1/accounts/account-number/{accountNumber}
+- GET /api/v1/accounts/customer/{customerId}
+- PATCH /api/v1/accounts/{id}/freeze
+- PATCH /api/v1/accounts/{id}/close
 
-## Transactions 
-- POST /deposit
-- POST /withdraw
-- POST /transfer
-- GET /account/{accountId}
+## Transactions
+- POST /api/v1/transactions/deposit
+- POST /api/v1/transactions/withdraw
+- POST /api/v1/transactions/transfer
+- GET /api/v1/transactions/account/{accountId}
 
 ## Beneficiaries
-
-- POST /beneficiaries
-- GET /beneficiaries
-- DELETE /beneficiaries/{id}
+- POST /api/v1/beneficiaries
+- PUT /api/v1/beneficiaries/{id}
+- DELETE /api/v1/beneficiaries/{id}
+- GET /api/v1/beneficiaries/customer/{customerId}
 
 ## Loans
-
-- POST /loans/apply
-- PATCH /loans/{id}/approve
-- PATCH /loans/{id}/reject
-- GET /loans
-- GET /loans/{id}
-- GET /loans/customer/{customerId}
+- POST /api/v1/loans/apply
+- PATCH /api/v1/loans/{loanId}/approve (ADMIN)
+- PATCH /api/v1/loans/{loanId}/reject (ADMIN)
+- GET /api/v1/loans
+- GET /api/v1/loans/{loanId}
+- GET /api/v1/loans/customer/{customerId}
 
 ---
 
-# Future Enhancements
+# Future enhancements
 
-- AI Banking Assistant 
-- Transaction insights
-- Spending Analysis 
-- Budget Recommendations
-- RAG-based Banking FAQ
-- Email Notifications
-- Redis Caching 
-- kubernetes Deployment
-- CI/CD Pipeline
+- Optimistic locking on accounts for concurrent transfers
+- AI banking assistant and RAG-based banking FAQ
+- Transaction insights and spending analysis
+- Email notifications
+- Redis caching
+- CI/CD pipeline and Kubernetes deployment
 
 ---
 
 # Author
 
 **Siva Sankar Vallepu**
-Software Engineer
-Java | Spring Boot | PostgreSQL | Docker | Generative AI
-
-
+Software Engineer | Java | Spring Boot | PostgreSQL | Docker
