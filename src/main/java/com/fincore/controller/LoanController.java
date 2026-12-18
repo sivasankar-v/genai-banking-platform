@@ -49,6 +49,7 @@ public class LoanController {
         return  ResponseEntity.ok(loanService.rejectLoan(loanId));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<List<LoanResponse>> getAllLoans() {
         return ResponseEntity.ok(loanService.getAllLoans());

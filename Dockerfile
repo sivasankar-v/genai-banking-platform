@@ -1,5 +1,13 @@
-FROM eclipse-temurin:21-jdk
+# Build stage: compiles the jar so no local build is needed first.
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
+COPY src src
+RUN ./mvnw -q -DskipTests package
 
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 COPY target/*.jar app.jar
